@@ -1,0 +1,3 @@
+python extract_to_dict.py Книга1.csv dict.json --update
+
+=E4 & " " & F4  # объеденение ячеик в эксель
