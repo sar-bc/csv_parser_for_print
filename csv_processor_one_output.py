@@ -54,7 +54,7 @@ def convert_table1_to_simple(df):
     
     return pd.DataFrame(data_rows)
 
-def process_single_file(file_path, dict_data):
+def process_single_file(file_path, dict_data, object_id):
     """
     Обрабатывает ОДИН файл, возвращает:
     - success (bool)
@@ -116,6 +116,16 @@ def process_single_file(file_path, dict_data):
             all_rows.append(row2)
         
         result_df = pd.DataFrame(all_rows, columns=df.columns)
+        
+        # ----- ВСТАВКА ID В КОЛОНКУ TEXTBOX7 -----
+        if object_id.strip():  # если ID не пустой
+            # Убедимся, что колонка TEXTBOX7 существует
+            if 'TEXTBOX7' not in result_df.columns:
+                result_df['TEXTBOX7'] = ''
+            # Заполняем ID во всех строках
+            result_df['TEXTBOX7'] = object_id.strip()
+        # Если ID пустой, оставляем колонку как есть (или она уже есть/отсутствует)
+        
         return True, result_df, format_info, len(original_df), len(result_df), changes, ""
         
     except Exception as e:
@@ -139,13 +149,14 @@ def find_default_dict_file():
 class CSVProcessorApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("CSV Processor v3.3 — единый результат + редактирование словаря")
-        self.root.geometry("750x700")
-        self.center_window(750, 700)
+        self.root.title("CSV Processor v3.4 — ID в TEXTBOX7")
+        self.root.geometry("750x750")
+        self.center_window(750, 750)
         
         self.dict_file = None       # путь к текущему словарю
         self.dict_data = None       # данные словаря
         self.file_list = []         # список выбранных файлов (полные пути)
+        self.object_id = tk.StringVar()  # ID объекта
         
         self.setup_styles()
         self.setup_ui()
@@ -350,6 +361,7 @@ class CSVProcessorApp:
         self.choose_dict_btn.config(state='disabled')
         self.reset_dict_btn.config(state='disabled')
         self.edit_dict_btn.config(state='disabled')
+        self.id_entry.config(state='disabled')
         
         total_files = len(self.file_list)
         all_dfs = []
@@ -360,6 +372,8 @@ class CSVProcessorApp:
         fail_count = 0
         errors = []
         
+        object_id = self.object_id.get()  # получаем введённый ID
+        
         for idx, file_path in enumerate(self.file_list, start=1):
             file_name = os.path.basename(file_path)
             self.status_var.set(f"⏳ Обработка {idx}/{total_files}: {file_name}")
@@ -367,7 +381,7 @@ class CSVProcessorApp:
             self.root.update()
             
             success, df_res, fmt, orig, new, changes, err = process_single_file(
-                file_path, self.dict_data
+                file_path, self.dict_data, object_id
             )
             
             if success:
@@ -412,6 +426,7 @@ class CSVProcessorApp:
         self.choose_dict_btn.config(state='normal')
         self.reset_dict_btn.config(state='normal')
         self.edit_dict_btn.config(state='normal')
+        self.id_entry.config(state='normal')
         self.progress_var.set(0)
     
     def show_final_result(self, output_file, success, fail, orig_rows, new_rows, changes, errors):
@@ -442,10 +457,12 @@ class CSVProcessorApp:
    • Всего исходных строк: {orig_rows}
    • Всего строк в результате: {new_rows}
    • Всего выполнено замен: {changes}
+   • ID объекта: {self.object_id.get() if self.object_id.get() else '(не указан)'}
 
 📝 Примечание:
    • Каждая исходная строка продублирована с перестановкой TEXTBOX4/TEXTBOX5
-   • Файлы формата Таблица1.csv автоматически конвертированы (TEXTBOX7 пустой)
+   • Файлы формата Таблица1.csv автоматически конвертированы
+   • Значение ID подставлено в колонку TEXTBOX7 (если ID указан)
 """
         
         text_area = scrolledtext.ScrolledText(win, width=70, height=15,
@@ -488,7 +505,7 @@ class CSVProcessorApp:
         main_container.pack(fill=tk.BOTH, expand=True)
         
         # ----- Заголовок -----
-        tk.Label(main_container, text="📁 CSV Processor — единый результат + редактор словаря",
+        tk.Label(main_container, text="📁 CSV Processor — подстановка ID в TEXTBOX7",
                 font=("Arial", 18, "bold"), bg='#f0f0f0').pack(pady=(0,5))
         tk.Label(main_container, text="Обработка нескольких файлов → один итоговый CSV",
                 font=("Arial", 10), bg='#f0f0f0', fg='#666').pack(pady=(0,10))
@@ -523,6 +540,14 @@ class CSVProcessorApp:
         self.edit_dict_btn = ttk.Button(dict_buttons_frame, text="✏️ Редактировать",
                                         command=self.open_dict_for_edit, width=20)
         self.edit_dict_btn.pack(side=tk.LEFT)
+        
+        # ----- Поле ввода ID -----
+        id_frame = ttk.LabelFrame(main_container, text="🆔 ID объекта (будет вставлен в TEXTBOX7)", padding="8")
+        id_frame.pack(fill=tk.X, pady=(0,10))
+        
+        tk.Label(id_frame, text="Введите ID:", font=("Arial", 9)).pack(side=tk.LEFT, padx=(0,5))
+        self.id_entry = ttk.Entry(id_frame, textvariable=self.object_id, width=30, font=("Arial", 10))
+        self.id_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
         
         # ----- Кнопки выбора файлов -----
         select_frame = ttk.Frame(main_container)
@@ -583,6 +608,7 @@ class CSVProcessorApp:
             "• Выберите ОДИН или НЕСКОЛЬКО CSV-файлов (Книга1.csv / Таблица1.csv)\n"
             "• Словарь можно загрузить автоматически (dict.json) или выбрать вручную\n"
             "• Кнопка «✏️ Редактировать» открывает текущий словарь в текстовом редакторе\n"
+            "• Введите ID объекта – он будет подставлен в колонку TEXTBOX7 каждой строки\n"
             "• Каждый файл обрабатывается индивидуально (автоконвертация, сокращения, дублирование строк)\n"
             "• ВСЕ результаты объединяются в один итоговый CSV-файл\n"
             "• По умолчанию сохраняется как result.csv, вы можете выбрать имя и папку"
@@ -605,3 +631,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    

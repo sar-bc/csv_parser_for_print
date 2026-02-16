@@ -20,4 +20,4 @@ echo.
 echo =========================================
 echo Готово! EXE файл находится в папке dist\
 echo =========================================
-pause
+pausehttps://chat.deepseek.com/a/chat/s/7984b695-9fdb-456b-b3a3-f103b9a4c1f1
